@@ -1,0 +1,182 @@
+# Trustworthy AI HW1: Generalization Under Distribution Shift
+
+Homework 1 for DATA 405 Trustworthy AI (Prof. Jindong Wang, Fall 2026).
+The goal is to show a model that does well on familiar data and worse when the data changes, explain why, and test one method that helps it generalize.
+
+**Status:** planning.
+No code yet.
+The generalization method is still being chosen between MixStyle and DANN.
+
+## The assignment
+
+Due **September 25, 2026 at midnight**.
+
+Build one distribution shift experiment with at least two test conditions: one close to the training distribution and one with a meaningful shift.
+Any model, dataset, or open source code is allowed, as long as I design the whole pipeline.
+
+The professor's spec from Lecture 03:
+
+- Use a dataset with distribution shift (PACS, Office-Home, or CIFAR-10-C).
+- Train a standard model (ResNet-18 or ViT-small) with ERM.
+- Evaluate on an in distribution (ID) test set and an out of distribution (OOD) test set.
+- Optionally implement one generalization method, such as data augmentation or a domain generalization baseline like CORAL or MixStyle.
+- Write a 2 page report.
+
+**Minimum for a B:** complete code for dataset loading, model training, and ID and OOD evaluation, plus a clear description of the whole experiment.
+
+**Bonus:** a personal reflection on the experiment, and an implemented generalization method with results.
+
+The report has to cover:
+
+1. The model, the data, and the distribution shift.
+2. Performance before and after the shift.
+3. At least one table or figure showing the difference.
+4. Why the performance changed.
+5. One reasonable way the system could generalize better.
+
+## The plan so far
+
+### Data: PACS
+
+PACS has 7 object classes (dog, elephant, giraffe, guitar, horse, house, person) drawn in 4 visual domains: Photo, Art painting, Cartoon, and Sketch.
+The shift is style: the same dog looks very different as a photo and as a pencil sketch.
+
+Setup is leave one domain out.
+Train on three domains and test on the fourth, which the model never sees during training.
+Sketch is the headline target because it is the furthest from the others.
+If time allows, repeat with each domain held out.
+
+- **ID test:** a held out 20 percent split of the three training domains.
+- **OOD test:** the unseen domain.
+
+### Model
+
+ResNet-18 pretrained on ImageNet, fine tuned on PACS.
+
+### Methods
+
+| Run | What it is | Role |
+| --- | --- | --- |
+| ERM | Plain training on the pooled source domains | Baseline, required |
+| MixStyle | Mixes per channel feature statistics (style) between images after ResNet layers 1 to 3, during training only | Leading candidate |
+| DANN | A domain discriminator plus a gradient reversal layer, so the features stop revealing which domain an image came from | Alternative, or a second comparison if time allows |
+
+**Why MixStyle is the lead:** it is about 15 lines with no extra loss or network, it trains stably, it needs no domain labels, and the professor named it in the spec.
+It fits PACS well because the domains differ mostly in style.
+Its known limit is that it can only create styles between the training styles, so it may help less on Sketch.
+
+**Why DANN is still in the running:** it ties directly to the domain adaptation bound from lecture and removes any domain signal, not just style.
+The cost is a harder minimax training loop that is sensitive to its settings, and on PACS it has a mixed record against a well tuned ERM baseline.
+
+### Evaluation protocol
+
+- Choose hyperparameters and the stopping epoch using only the source domains' validation split. Never tune on the held out domain.
+- Run each configuration with 3 seeds and report the mean and spread.
+- Metrics: ID accuracy, OOD accuracy, the gap between them, and per domain accuracy.
+
+### Analysis beyond accuracy
+
+- **Domain probe:** freeze the trained feature extractor, train a linear classifier to predict the domain, and convert its error into the A distance, $d_A = 2(1 - 2\epsilon)$. This measures how much domain information each method left in the features.
+- **t-SNE** of the features, colored by domain and by class, for ERM and each method.
+
+### Planned figures and tables
+
+- ID vs OOD accuracy per method (table).
+- ID to OOD gap per method (bar chart).
+- Per held out domain results, if all four are run.
+- Domain probe $d_A$ per method.
+- t-SNE plots.
+
+## Planned layout
+
+This is a proposal and will change once the code exists.
+
+```
+trustworthy_ai_hw1/
+  README.md
+  pyproject.toml
+  scripts/
+    download_pacs.py     fetches PACS into data/
+  src/hw1/
+    data.py              PACS loading and leave one domain out splits
+    models.py            ResNet-18 backbone with optional MixStyle layers
+    methods/             erm.py, mixstyle.py, dann.py
+    train.py             one entry point, method chosen by a flag
+    evaluate.py          ID and OOD accuracy
+    probe.py             domain probe and t-SNE
+  results/               metrics as CSV, figures
+  report/                the 2 page write up
+```
+
+## Setup
+
+The project uses [uv](https://docs.astral.sh/uv/) and Python 3.13.
+
+```bash
+uv sync                # creates .venv and installs everything from uv.lock
+source .venv/bin/activate      # or .venv/bin/activate.fish in fish
+```
+
+Check that PyTorch sees the GPU:
+
+```bash
+uv run python -c "import torch; print(torch.cuda.is_available(), torch.cuda.get_device_name(0))"
+```
+
+PyTorch comes from the official CUDA 13.0 wheel index, set in `pyproject.toml` under `[tool.uv.sources]`.
+The RTX 5060 is a Blackwell card (compute capability 12.0), which needs a CUDA 12.8 or newer build.
+
+### Packages
+
+| Package | Used for |
+| --- | --- |
+| `torch` | Models, training, GPU |
+| `torchvision` | ResNet-18 with ImageNet weights, image transforms, `ImageFolder` loading |
+| `numpy` | Array math, the MixStyle and probe calculations |
+| `pandas` | Collecting results across runs and seeds into tables |
+| `scikit-learn` | Linear domain probe, t-SNE, metrics |
+| `matplotlib` | Figures for the report |
+| `pillow` | Reading the PACS image files |
+| `tqdm` | Progress bars during training |
+
+Dev only (`uv sync` installs these too):
+
+| Package | Used for |
+| --- | --- |
+| `ruff` | Lint and format |
+| `pytest` | Tests, for example that MixStyle leaves $\mu$ and $\sigma$ as expected |
+| `ipykernel` | Running exploration notebooks against this venv |
+
+The data source is not chosen yet, so any download package will be added then.
+
+## Environment
+
+- GPU: NVIDIA RTX 5060 (8 GB), driver supporting CUDA 13.4.
+- Verified: `torch 2.14.0+cu130` detects the GPU and runs a ResNet-18 forward pass.
+- A ResNet-18 run on PACS should take minutes, so the full set of runs fits in an evening.
+
+## Keeping the public repo clean
+
+This repo will be public and linked in the submission.
+
+- Do not commit the PACS data. `data/` goes in `.gitignore`, and the download script recreates it.
+- Do not commit model checkpoints.
+- Do not commit the course slides or screenshots of them. Link to the course instead.
+- Read any API keys or tokens (for example, experiment tracking) from environment variables. Never commit them.
+- Keep the license notices of any adapted code.
+
+## References
+
+Code this project draws on:
+
+- [DeepDG](https://github.com/jindongwang/transferlearning/tree/master/code/DeepDG), the course's recommended domain generalization toolkit, which includes ERM, DANN, CORAL, and loaders for PACS.
+- [MixStyle official implementation](https://github.com/KaiyangZhou/mixstyle-release).
+- [DomainBed](https://github.com/facebookresearch/DomainBed), which includes a PACS download script and the standard evaluation protocol.
+
+Papers:
+
+- Zhou et al., *Domain Generalization with MixStyle*, ICLR 2021. [arXiv 2104.02008](https://arxiv.org/abs/2104.02008)
+- Ganin et al., *Domain-Adversarial Training of Neural Networks*, JMLR 2016. [arXiv 1505.07818](https://arxiv.org/abs/1505.07818)
+- Li et al., *Deeper, Broader and Artier Domain Generalization* (the PACS dataset), ICCV 2017. [arXiv 1710.03077](https://arxiv.org/abs/1710.03077)
+- Gulrajani and Lopez-Paz, *In Search of Lost Domain Generalization*, ICLR 2021. [arXiv 2007.01434](https://arxiv.org/abs/2007.01434)
+- Wang et al., *Generalizing to Unseen Domains: A Survey on Domain Generalization*, TKDE 2022. [arXiv 2103.03097](https://arxiv.org/abs/2103.03097)

@@ -1,0 +1,43 @@
+[project]
+name = "hw1"
+version = "0.1.0"
+description = "Trustworthy AI HW1: domain generalization on PACS with ERM, MixStyle, and DANN"
+readme = "README.md"
+authors = [
+    { name = "Ajblenke", email = "josephblenke@gmail.com" }
+]
+requires-python = ">=3.13"
+dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.3",
+    "pandas>=3.0.6",
+    "pillow>=12.3.0",
+    "scikit-learn>=1.9.1",
+    "torch>=2.14.0",
+    "torchvision>=0.29.0",
+    "tqdm>=4.70.1",
+]
+
+[project.scripts]
+hw1 = "hw1:main"
+
+[build-system]
+requires = ["uv_build>=0.12.7,<0.13.0"]
+build-backend = "uv_build"
+
+# PyTorch wheels built for CUDA 13.0, which the RTX 5060 (Blackwell) driver supports.
+[[tool.uv.index]]
+name = "pytorch-cu130"
+url = "https://download.pytorch.org/whl/cu130"
+explicit = true
+
+[tool.uv.sources]
+torch = [{ index = "pytorch-cu130" }]
+torchvision = [{ index = "pytorch-cu130" }]
+
+[dependency-groups]
+dev = [
+    "ipykernel>=7.3.0",
+    "pytest>=9.1.1",
+    "ruff>=0.16.8",
+]
