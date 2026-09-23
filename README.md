@@ -3,8 +3,8 @@
 Homework 1 for DATA 405 Trustworthy AI (Prof. Jindong Wang, Fall 2026).
 The goal is to show a model that does well on familiar data and worse when the data changes, explain why, and test one method that helps it generalize.
 
-**Status:** training, evaluation, and analysis code done.
-ERM and MixStyle train with one command each, and a sweep runs every held out domain and seed.
+**Status:** all 24 runs done (ERM and MixStyle, 4 held out domains, 3 seeds); results and figures are in `results/`.
+The 2 page report is next.
 DANN was dropped to leave time for the analysis and report.
 
 Every design decision and its reason is logged in [DECISIONS.md](DECISIONS.md).
@@ -93,6 +93,28 @@ The cost is a harder minimax training loop that is sensitive to its settings, an
 - Per held out domain results, if all four are run.
 - Domain probe $d_A$ per layer and method.
 - t-SNE plots.
+
+## Results
+
+Accuracy in percent, mean ± standard deviation over 3 seeds, at the epoch with the best source validation accuracy.
+ID is the source domains' test split; OOD is the held out domain.
+
+| Held out | ERM ID | ERM OOD | ERM gap | MixStyle ID | MixStyle OOD | MixStyle gap |
+| --- | --- | --- | --- | --- | --- | --- |
+| Art | 95.2 ± 0.6 | 76.3 ± 1.8 | 18.9 ± 1.4 | 95.4 ± 0.1 | **81.3 ± 1.1** | 14.1 ± 1.1 |
+| Cartoon | 94.3 ± 0.2 | 73.0 ± 1.9 | 21.3 ± 1.7 | 95.0 ± 0.3 | **77.4 ± 0.8** | 17.6 ± 1.1 |
+| Photo | 93.9 ± 0.2 | 95.4 ± 0.6 | -1.5 ± 0.5 | 93.9 ± 0.3 | 95.5 ± 0.3 | -1.7 ± 0.6 |
+| Sketch | 95.3 ± 0.3 | 64.8 ± 0.6 | 30.5 ± 0.8 | 95.5 ± 0.3 | **72.6 ± 1.8** | 22.9 ± 2.1 |
+
+- ID accuracy is about 95% for both methods; the shift costs ERM up to 30 points on Sketch.
+- MixStyle raises OOD accuracy by 4 to 8 points on Art, Cartoon, and Sketch without changing ID accuracy.
+- Sketch gains the most (+7.8), the opposite of the plan's expectation that MixStyle would help least there.
+- Holding out Photo is barely a shift, because the ImageNet pretraining already covers photos.
+- The domain probe shows MixStyle does not make the domains look alike: its A distance is within about 0.05 of ERM's at every layer, and Sketch stays fully separable.
+  The gain comes from the classifier tolerating style changes, not from removing domain information.
+- These numbers are within about 3 points of the ResNet-18 results in the MixStyle paper.
+
+Figures are in `results/figures/`, built by `notebooks/analysis.ipynb`.
 
 ## How it works
 
@@ -238,7 +260,7 @@ Every setting in `src/hw1/config.py` is also a flag, for example `--epochs 1` fo
 `uv run hw1 train --help` lists them all.
 A run writes `config.json`, `history.csv`, `model.pt`, and `metrics.json` to `runs/<method>/<target>/seed<k>/`.
 
-The full experiment is 2 methods x 4 held out domains x 3 seeds, 24 runs of about 12 minutes each on an RTX 5060:
+The full experiment is 2 methods x 4 held out domains x 3 seeds, 24 runs of about 8 minutes each on an RTX 5060, about 3 hours 20 minutes in total:
 
 ```bash
 uv run hw1 sweep       # skips any run whose metrics.json already exists, so it resumes after a stop
