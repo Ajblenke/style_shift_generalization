@@ -5,7 +5,7 @@ The goal is to show a model that does well on familiar data and worse when the d
 
 **Status:** training, evaluation, and analysis code done.
 ERM and MixStyle train with one command each, and a sweep runs every held out domain and seed.
-DANN comes next if time allows.
+DANN was dropped to leave time for the analysis and report.
 
 Every design decision and its reason is logged in [DECISIONS.md](DECISIONS.md).
 
@@ -65,7 +65,7 @@ ResNet-18 pretrained on ImageNet, fine tuned on PACS.
 | --- | --- | --- |
 | ERM | Plain training on the pooled source domains | Baseline, required |
 | MixStyle | Mixes per channel feature statistics (style) between images after ResNet layers 1 to 3, during training only | Implemented, the main method |
-| DANN | A domain discriminator plus a gradient reversal layer, so the features stop revealing which domain an image came from | Next, if time allows |
+| DANN | A domain discriminator plus a gradient reversal layer, so the features stop revealing which domain an image came from | Not implemented (see DECISIONS.md) |
 
 **Why MixStyle is the lead:** it is about 15 lines with no extra loss or network, it trains stably, it needs no domain labels, and the professor named it in the spec.
 It fits PACS well because the domains differ mostly in style.
