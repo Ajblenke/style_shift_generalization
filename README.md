@@ -3,9 +3,12 @@
 Homework 1 for DATA 405 Trustworthy AI (Prof. Jindong Wang, Fall 2026).
 The goal is to show a model that does well on familiar data and worse when the data changes, explain why, and test one method that helps it generalize.
 
-**Status:** planning.
-No code yet.
+**Status:** data pipeline done.
+PACS downloads, exports, and splits reproducibly.
+Training code is next.
 The generalization method is still being chosen between MixStyle and DANN.
+
+Every design decision and its reason is logged in [DECISIONS.md](DECISIONS.md).
 
 ## The assignment
 
@@ -46,8 +49,12 @@ Train on three domains and test on the fourth, which the model never sees during
 Sketch is the headline target because it is the furthest from the others.
 If time allows, repeat with each domain held out.
 
-- **ID test:** a held out 20 percent split of the three training domains.
-- **OOD test:** the unseen domain.
+Each domain is split 70/10/20 into train, val, and test, stratified by class, and saved in `splits/pacs.csv`.
+
+- **Train:** the train rows of the three source domains.
+- **Validation:** their val rows, used only for model selection.
+- **ID test:** their test rows.
+- **OOD test:** every image of the held out domain.
 
 ### Model
 
@@ -94,9 +101,13 @@ This is a proposal and will change once the code exists.
 ```
 trustworthy_ai_hw1/
   README.md
+  DECISIONS.md           append only log of design decisions
   pyproject.toml
   scripts/
-    download_pacs.py     fetches PACS into data/
+    download_pacs.py     fetches PACS into data/pacs/<domain>/<class>/
+    make_splits.py       writes splits/pacs.csv (already committed)
+  splits/
+    pacs.csv             train, val, or test for every image
   src/hw1/
     data.py              PACS loading and leave one domain out splits
     models.py            ResNet-18 backbone with optional MixStyle layers
@@ -116,6 +127,15 @@ The project uses [uv](https://docs.astral.sh/uv/) and Python 3.13.
 uv sync                # creates .venv and installs everything from uv.lock
 source .venv/bin/activate      # or .venv/bin/activate.fish in fish
 ```
+
+Download PACS (about 190 MB) and export it to `data/pacs/`:
+
+```bash
+uv run python scripts/download_pacs.py
+```
+
+The split in `splits/pacs.csv` is committed, so there is no need to regenerate it.
+`scripts/make_splits.py` rebuilds it identically, and only overwrites it with `--force`.
 
 Check that PyTorch sees the GPU:
 
@@ -137,7 +157,9 @@ The RTX 5060 is a Blackwell card (compute capability 12.0), which needs a CUDA 1
 | `scikit-learn` | Linear domain probe, t-SNE, metrics |
 | `matplotlib` | Figures for the report |
 | `pillow` | Reading the PACS image files |
-| `tqdm` | Progress bars during training |
+| `tqdm` | Progress bars during training and export |
+| `huggingface_hub` | Downloading the pinned PACS parquet file |
+| `pyarrow` | Reading the parquet file |
 
 Dev only (`uv sync` installs these too):
 
@@ -146,8 +168,6 @@ Dev only (`uv sync` installs these too):
 | `ruff` | Lint and format |
 | `pytest` | Tests, for example that MixStyle leaves $\mu$ and $\sigma$ as expected |
 | `ipykernel` | Running exploration notebooks against this venv |
-
-The data source is not chosen yet, so any download package will be added then.
 
 ## Environment
 
@@ -159,7 +179,7 @@ The data source is not chosen yet, so any download package will be added then.
 
 This repo will be public and linked in the submission.
 
-- Do not commit the PACS data. `data/` goes in `.gitignore`, and the download script recreates it.
+- Do not commit the PACS data. `data/` is in `.gitignore`, and the download script recreates it.
 - Do not commit model checkpoints.
 - Do not commit the course slides or screenshots of them. Link to the course instead.
 - Read any API keys or tokens (for example, experiment tracking) from environment variables. Never commit them.
