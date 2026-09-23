@@ -82,7 +82,8 @@ The cost is a harder minimax training loop that is sensitive to its settings, an
 
 ### Analysis beyond accuracy
 
-- **Domain probe:** freeze the trained feature extractor, train a linear classifier to predict the domain, and convert its error into the A distance, $d_A = 2(1 - 2\epsilon)$. This measures how much domain information each method left in the features.
+- **Domain probe:** freeze the trained network, summarize each channel after every ResNet stage by its mean and std (the style MixStyle mixes), train a linear classifier to tell source images from held out ones, and convert its error into the A distance, $d_A = 2(1 - 2\epsilon)$.
+  This shows at which layer each method keeps or removes domain information, compared with the ImageNet weights before fine tuning.
 - **t-SNE** of the features, colored by domain and by class, for ERM and each method.
 
 ### Planned figures and tables
@@ -90,7 +91,7 @@ The cost is a harder minimax training loop that is sensitive to its settings, an
 - ID vs OOD accuracy per method (table).
 - ID to OOD gap per method (bar chart).
 - Per held out domain results, if all four are run.
-- Domain probe $d_A$ per method.
+- Domain probe $d_A$ per layer and method.
 - t-SNE plots.
 
 ## Layout

@@ -106,3 +106,15 @@ Existing entries are never rewritten; a reversed decision gets a new entry that 
   The probe is a standardized logistic regression scored with 5 fold cross validation.
 - **Figures use a fixed color per method (ERM blue, MixStyle orange, DANN aqua), checked with a colorblind palette validator.**
   A method keeps its color in every figure, and every figure has a legend so color is never the only cue.
+
+## 2026-09-23: Sweep order and a per layer domain probe
+
+- **The sweep runs seed first, then held out domain, then method.**
+  A sweep cut short still leaves complete ERM vs MixStyle pairs, and seed 0 covers all four held out domains within about an hour.
+- **The domain probe now runs after every ResNet stage on per channel mean and std, and includes the ImageNet weights as a reference.**
+  This replaces the single probe on the final features from the entry above.
+  That probe was saturated: d_A was 1.98 for ERM and 1.99 for MixStyle on Sketch, so it could not tell the methods apart.
+  Channel mean and std are the style statistics MixStyle mixes, so probing them layer by layer shows where each method keeps or removes domain information.
+  The ImageNet reference separates what fine tuning on PACS did from what the pretrained network already encoded.
+  On Sketch, the probe stays saturated at every layer, even for ImageNet, because grayscale line drawings are trivially identifiable from early channel statistics.
+  A weaker probe (strong regularization or a few PCA components) was rejected because pulling d_A below 2 that way depends on an arbitrary setting.

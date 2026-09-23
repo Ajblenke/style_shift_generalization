@@ -15,11 +15,12 @@ from hw1.train import run
 def sweep(
     base: TrainConfig, methods: list[str], targets: list[str], seeds: list[int]
 ) -> None:
+    # Seed outermost: a sweep cut short still leaves complete, paired method comparisons.
     configs = [
         replace(base, method=m, target=t, seed=s)
-        for m in methods
-        for t in targets
         for s in seeds
+        for t in targets
+        for m in methods
     ]
     pending = [c for c in configs if not (c.run_dir / "metrics.json").exists()]
     print(f"{len(configs) - len(pending)} of {len(configs)} runs already done")

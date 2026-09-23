@@ -28,5 +28,14 @@ class ResNet18(nn.Module):
                 x = self.mixstyle(x)
         return torch.flatten(self.pool(x), 1)
 
+    def layer_styles(self, x: torch.Tensor) -> list[torch.Tensor]:
+        """Per channel mean and std after each stage: the statistics MixStyle mixes."""
+        x = self.stem(x)
+        styles = []
+        for layer in self.layers:
+            x = layer(x)
+            styles.append(torch.cat([x.mean(dim=[2, 3]), x.std(dim=[2, 3])], dim=1))
+        return styles
+
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.classifier(self.features(x))
