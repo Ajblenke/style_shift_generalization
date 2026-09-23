@@ -94,6 +94,56 @@ The cost is a harder minimax training loop that is sensitive to its settings, an
 - Domain probe $d_A$ per layer and method.
 - t-SNE plots.
 
+## How it works
+
+The whole pipeline, from download to report:
+
+```mermaid
+flowchart TD
+    A["scripts/download_pacs.py<br/>data/pacs/domain/class/*.jpg"] --> B["scripts/make_splits.py<br/>splits/pacs.csv: train / val / test per image"]
+    B --> C["hw1 sweep<br/>2 methods x 4 targets x 3 seeds"]
+    C -->|"calls run(cfg) 24 times,<br/>skips runs with metrics.json"| D
+
+    subgraph D["hw1 train: train.py run()"]
+        direction TB
+        D1["config.py: TrainConfig<br/>method, target, seed, lr ..."] --> D2["data.py: split_rows<br/>sources = 3 domains, target = held out"]
+        D2 --> D3["build_loaders<br/>train | val | id_test | ood_test"]
+        D3 --> D4["methods.py: build_algorithm<br/>ERM or ERM + MixStyle"]
+        D4 --> D5["train_epoch<br/>one pass over source train"]
+        D5 --> D6["evaluate val, ID test, OOD test"]
+        D6 --> D7{"best val<br/>so far?"}
+        D7 -->|yes| D8["keep weights and this epoch's numbers"]
+        D7 -->|no| D9
+        D8 --> D9{"epoch < 50?"}
+        D9 -->|yes| D5
+        D9 -->|no| D10["write history.csv, model.pt, metrics.json<br/>runs/method/target/seedK/"]
+    end
+
+    D --> E["hw1 collect<br/>results/runs.csv, summary.csv, history.csv"]
+    D --> F["hw1 probe<br/>per layer domain probe + t-SNE<br/>results/probe.csv, results/tsne/"]
+    E --> G["notebooks/analysis.ipynb<br/>results/figures/*.png"]
+    F --> G
+    G --> H["2 page report"]
+```
+
+One training step with MixStyle.
+The ERM baseline is the same network without the three MixStyle boxes, which is the only difference between the two methods.
+
+```mermaid
+flowchart LR
+    X["batch of 64 source images<br/>x, class y, domain d"] --> S["stem"]
+    S --> L1["layer1"] --> M1["MixStyle"] --> L2["layer2"] --> M2["MixStyle"] --> L3["layer3"] --> M3["MixStyle"] --> L4["layer4"]
+    L4 --> P["avg pool<br/>512 features"] --> C["classifier<br/>7 classes"]
+    C --> LOSS["cross entropy vs y"] --> BW["backward + SGD step"]
+
+    subgraph MS["each MixStyle, training only, 50% of batches"]
+        direction TB
+        a["mu, sig per image per channel<br/>= the style"] --> b["normalize: (x - mu) / sig<br/>= content without style"]
+        b --> c["pick a random partner image<br/>blend: lmda * own + (1 - lmda) * partner"]
+        c --> e["x_normed * sig_mix + mu_mix<br/>= same content, mixed style"]
+    end
+```
+
 ## Layout
 
 ```
