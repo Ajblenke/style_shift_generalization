@@ -63,3 +63,46 @@ Existing entries are never rewritten; a reversed decision gets a new entry that 
   The rule is recorded in `CLAUDE.md` so it holds for all future code.
 - **Decisions are recorded in this file, append only.**
   The report must justify the design, and a dated log keeps the reasoning from being lost or rewritten after the fact.
+
+## 2026-09-23: Training, evaluation, and analysis code
+
+- **Training and evaluation are a Python package run from the command line; a notebook only makes figures.**
+  Runs take minutes each and there are 24 of them, so they must run unattended and resume after an interruption.
+  Code in `src/hw1` diffs cleanly in git and can be tested.
+  `notebooks/analysis.ipynb` reads only `results/` and saves figures to `results/figures/`.
+  A notebook driven workflow was rejected because long seed sweeps are awkward in it and its outputs bloat the repo.
+  The notebook is committed with outputs cleared; the figures are committed as PNG files instead.
+- **The command line follows DomainBed: `hw1 train`, `hw1 sweep`, `hw1 collect`, `hw1 probe`.**
+  Every setting lives in one `TrainConfig` dataclass, and each field is also a flag, so defaults are typed and live in one place.
+  YAML config files, as in the MixStyle release, were rejected because they add a dependency and a second place settings can hide.
+  Each run saves its resolved `config.json`, so any result can be traced back to its settings.
+- **One run folder per method, target, and seed, under `runs/`, with `metrics.json` written last.**
+  Its presence marks a finished run, which is how `hw1 sweep` skips completed work and resumes.
+  `runs/` holds checkpoints and stays out of git; `hw1 collect` copies everything the notebook needs into `results/`, which is committed.
+- **Both methods use the MixStyle paper's PACS recipe.**
+  SGD with lr 0.001, momentum 0.9, weight decay 5e-4, batch 64, 50 epochs, and a cosine schedule, from the official config and the Dassl defaults.
+  Augmentation is Dassl's: random flip, and half the time a resize to 1.125 times 224 followed by a random 224 crop.
+  This replaces the RandomResizedCrop in the first plan, so our ERM baseline matches the one MixStyle was published against.
+  One recipe for both methods keeps the comparison fair; the DomainBed recipe (Adam, lr 5e-5, 5000 steps) was rejected for the same reason.
+- **MixStyle is built first; DANN comes only after MixStyle results exist.**
+  The deadline leaves room for one method done well.
+  Methods follow DomainBed's `Algorithm` interface (`update(x, y, d)` and `predict(x)`), and every batch carries domain labels, so DANN fits later without touching the training loop.
+- **MixStyle uses random mixing, is inserted after ResNet layers 1 to 3, and has p = 0.5 and alpha = 0.1.**
+  These are the paper's PACS settings; the paper found mixing after layer 4 hurts because that layer is close to the labels.
+  Random mixing needs no domain labels, unlike the crossdomain variant.
+  The module is adapted from Dassl (MIT license kept in the file), with its random draws moved from Python's `random` to torch so the run seed controls them.
+- **The training loader drops its last partial batch.**
+  A final batch of one or two images gives MixStyle nothing to mix.
+- **All four domains are held out in turn, with 3 seeds each.**
+  24 runs at about 12 minutes each fit in one overnight sweep.
+  Sketch stays the headline target.
+- **Each epoch logs val, ID test, and OOD test accuracy, and the reported numbers come from the epoch with the best source val accuracy.**
+  Logging OOD every epoch gives the learning curves for the report; it is never used to pick the epoch.
+- **Seeds fix initialization, data order, and MixStyle draws, but `cudnn.benchmark` stays on.**
+  Runs repeat statistically, not bit for bit, and the 3 seed spread measures that variation.
+  Bitwise determinism was rejected because it slows every convolution for no gain in what the report can claim.
+- **The domain probe compares source ID test features against an equal sized random sample of the held out domain.**
+  Equal counts put chance at 50%, which the A distance formula $d_A = 2(1 - 2\epsilon)$ assumes.
+  The probe is a standardized logistic regression scored with 5 fold cross validation.
+- **Figures use a fixed color per method (ERM blue, MixStyle orange, DANN aqua), checked with a colorblind palette validator.**
+  A method keeps its color in every figure, and every figure has a legend so color is never the only cue.

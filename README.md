@@ -3,10 +3,9 @@
 Homework 1 for DATA 405 Trustworthy AI (Prof. Jindong Wang, Fall 2026).
 The goal is to show a model that does well on familiar data and worse when the data changes, explain why, and test one method that helps it generalize.
 
-**Status:** data pipeline done.
-PACS downloads, exports, and splits reproducibly.
-Training code is next.
-The generalization method is still being chosen between MixStyle and DANN.
+**Status:** training, evaluation, and analysis code done.
+ERM and MixStyle train with one command each, and a sweep runs every held out domain and seed.
+DANN comes next if time allows.
 
 Every design decision and its reason is logged in [DECISIONS.md](DECISIONS.md).
 
@@ -65,8 +64,8 @@ ResNet-18 pretrained on ImageNet, fine tuned on PACS.
 | Run | What it is | Role |
 | --- | --- | --- |
 | ERM | Plain training on the pooled source domains | Baseline, required |
-| MixStyle | Mixes per channel feature statistics (style) between images after ResNet layers 1 to 3, during training only | Leading candidate |
-| DANN | A domain discriminator plus a gradient reversal layer, so the features stop revealing which domain an image came from | Alternative, or a second comparison if time allows |
+| MixStyle | Mixes per channel feature statistics (style) between images after ResNet layers 1 to 3, during training only | Implemented, the main method |
+| DANN | A domain discriminator plus a gradient reversal layer, so the features stop revealing which domain an image came from | Next, if time allows |
 
 **Why MixStyle is the lead:** it is about 15 lines with no extra loss or network, it trains stably, it needs no domain labels, and the professor named it in the spec.
 It fits PACS well because the domains differ mostly in style.
@@ -94,9 +93,7 @@ The cost is a harder minimax training loop that is sensitive to its settings, an
 - Domain probe $d_A$ per method.
 - t-SNE plots.
 
-## Planned layout
-
-This is a proposal and will change once the code exists.
+## Layout
 
 ```
 trustworthy_ai_hw1/
@@ -109,13 +106,21 @@ trustworthy_ai_hw1/
   splits/
     pacs.csv             train, val, or test for every image
   src/hw1/
-    data.py              PACS loading and leave one domain out splits
-    models.py            ResNet-18 backbone with optional MixStyle layers
-    methods/             erm.py, mixstyle.py, dann.py
-    train.py             one entry point, method chosen by a flag
-    evaluate.py          ID and OOD accuracy
-    probe.py             domain probe and t-SNE
-  results/               metrics as CSV, figures
+    __init__.py          the hw1 command: train, sweep, collect, probe
+    config.py            TrainConfig, every setting with its default
+    data.py              PACS dataset, transforms, leave one domain out loaders
+    mixstyle.py          MixStyle module
+    models.py            ResNet-18 with optional MixStyle after layers 1 to 3
+    methods.py           ERM and MixStyle behind one Algorithm interface
+    train.py             one run: train, evaluate each epoch, save the best val epoch
+    sweep.py             every method x held out domain x seed, resumable
+    collect.py           runs/ -> results/runs.csv, summary.csv, history.csv
+    probe.py             domain probe (A distance) and t-SNE
+  tests/                 MixStyle behavior and split leakage checks
+  notebooks/
+    analysis.ipynb       reads results/, draws the report figures
+  runs/                  one folder per run with its checkpoint (not committed)
+  results/               metrics CSVs and figures (committed)
   report/                the 2 page write up
 ```
 
@@ -168,6 +173,37 @@ Dev only (`uv sync` installs these too):
 | `ruff` | Lint and format |
 | `pytest` | Tests, for example that MixStyle leaves $\mu$ and $\sigma$ as expected |
 | `ipykernel` | Running exploration notebooks against this venv |
+
+## Running the experiments
+
+Each run trains one method with one held out domain and one seed:
+
+```bash
+uv run hw1 train --method erm --target sketch --seed 0
+uv run hw1 train --method mixstyle --target sketch --seed 0
+```
+
+Every setting in `src/hw1/config.py` is also a flag, for example `--epochs 1` for a quick check.
+`uv run hw1 train --help` lists them all.
+A run writes `config.json`, `history.csv`, `model.pt`, and `metrics.json` to `runs/<method>/<target>/seed<k>/`.
+
+The full experiment is 2 methods x 4 held out domains x 3 seeds, 24 runs of about 12 minutes each on an RTX 5060:
+
+```bash
+uv run hw1 sweep       # skips any run whose metrics.json already exists, so it resumes after a stop
+uv run hw1 collect     # writes results/runs.csv, summary.csv, history.csv
+uv run hw1 probe       # writes results/probe.csv and results/tsne/
+```
+
+`uv run hw1 sweep --methods mixstyle --targets sketch --seeds 0 1 2` runs a subset.
+Then open `notebooks/analysis.ipynb` and run all cells to build the table and figures in `results/figures/`.
+
+Tests and lint:
+
+```bash
+uv run pytest
+uv run ruff check . && uv run ruff format --check .
+```
 
 ## Environment
 
