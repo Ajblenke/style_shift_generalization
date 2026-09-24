@@ -1,4 +1,4 @@
-"""Command line entry point: uv run hw1 {train,sweep,collect,probe} --help."""
+"""Command line entry point: uv run hw1 {train,sweep,collect,probe,confusion} --help."""
 
 import argparse
 from pathlib import Path
@@ -24,6 +24,7 @@ def main() -> None:
     for name, help_text in [
         ("collect", "gather finished runs into results/runs.csv and summary.csv"),
         ("probe", "domain probe (A distance) and t-SNE for finished runs"),
+        ("confusion", "predicted vs true class counts on ID and OOD test"),
     ]:
         sub = commands.add_parser(name, help=help_text)
         sub.add_argument("--runs-dir", type=Path, default=Path("runs"))
@@ -47,3 +48,7 @@ def main() -> None:
         from hw1.probe import probe_all
 
         print(probe_all(args.runs_dir, args.results_dir).to_string(index=False))
+    elif args.command == "confusion":
+        from hw1.confusion import confusion_all
+
+        confusion_all(args.runs_dir, args.results_dir)
