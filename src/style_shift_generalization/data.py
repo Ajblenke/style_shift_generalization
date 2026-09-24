@@ -13,7 +13,7 @@ from PIL import Image
 from torch.utils.data import DataLoader, Dataset
 from torchvision import transforms as T
 
-from hw1.config import CLASSES, DOMAINS, TrainConfig
+from style_shift_generalization.config import CLASSES, DOMAINS, TrainConfig
 
 IMAGENET_MEAN = [0.485, 0.456, 0.406]
 IMAGENET_STD = [0.229, 0.224, 0.225]

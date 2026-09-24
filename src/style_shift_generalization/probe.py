@@ -14,7 +14,7 @@ so the effect of training on PACS can be read against where it started.
 Writes results/probe.csv (one row per method, target, seed, and layer), and
 results/tsne/<method>_<target>_seed0.csv with 2D t-SNE coordinates of the final
 features for the notebook to plot. Usage:
-    uv run hw1 probe
+    uv run styleshift probe
 """
 
 from dataclasses import replace
@@ -30,9 +30,9 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 from torch.utils.data import DataLoader
 
-from hw1.config import CLASSES, TrainConfig
-from hw1.data import PacsDataset, eval_transform, split_rows
-from hw1.models import ResNet18
+from style_shift_generalization.config import CLASSES, TrainConfig
+from style_shift_generalization.data import PacsDataset, eval_transform, split_rows
+from style_shift_generalization.models import ResNet18
 
 TSNE_SEED = 0
 REFERENCE = "imagenet"

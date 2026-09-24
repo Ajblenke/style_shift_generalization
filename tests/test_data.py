@@ -3,8 +3,8 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-from hw1.config import DOMAINS
-from hw1.data import split_rows
+from style_shift_generalization.config import DOMAINS
+from style_shift_generalization.data import split_rows
 
 SPLIT_FILE = Path(__file__).parents[1] / "splits" / "pacs.csv"
 

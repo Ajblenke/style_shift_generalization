@@ -4,7 +4,7 @@ Reloads each run's best val checkpoint and writes results/confusion.csv, one row
 per method, target, seed, split (id_test or ood_test), true class, and predicted
 class, zeros included, so the notebook can build a confusion matrix for any run
 without the uncommitted runs/ folder. Usage:
-    uv run hw1 confusion
+    uv run styleshift confusion
 """
 
 from itertools import product
@@ -14,9 +14,9 @@ import pandas as pd
 import torch
 from torch.utils.data import DataLoader
 
-from hw1.config import CLASSES, TrainConfig
-from hw1.data import PacsDataset, eval_transform, split_rows
-from hw1.probe import load_network
+from style_shift_generalization.config import CLASSES, TrainConfig
+from style_shift_generalization.data import PacsDataset, eval_transform, split_rows
+from style_shift_generalization.probe import load_network
 
 SPLITS = ["id_test", "ood_test"]
 

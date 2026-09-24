@@ -1,16 +1,17 @@
 """Training methods. Each owns its network and optimizer and exposes update and predict.
 
 The interface follows DomainBed's Algorithm class, so a method that needs domain
-labels or extra networks, such as DANN, fits without changing the training loop.
+labels or extra networks fits without changing the training loop. MixStyle needs
+neither, so it is ERM with MixStyle layers in the network.
 """
 
 import torch
 import torch.nn.functional as F
 from torch import nn
 
-from hw1.config import CLASSES, TrainConfig
-from hw1.mixstyle import MixStyle
-from hw1.models import ResNet18
+from style_shift_generalization.config import CLASSES, TrainConfig
+from style_shift_generalization.mixstyle import MixStyle
+from style_shift_generalization.models import ResNet18
 
 
 class Algorithm(nn.Module):

@@ -1,13 +1,10 @@
-# Trustworthy AI HW1: Generalization Under Distribution Shift
+# Style Shift Generalization: ERM and MixStyle on PACS
 
 Homework 1 for DATA 405 Trustworthy AI (Prof. Jindong Wang, Fall 2026).
 The goal is to show a model that does well on familiar data and worse when the data changes, explain why, and test one method that helps it generalize.
 
 **Status:** all 24 runs done (ERM and MixStyle, 4 held out domains, 3 seeds); results and figures are in `results/`.
-The 2 page report is in progress in `report/` (LaTeX); its skeleton holds the real table and figures, and the prose is still to be written.
-DANN was dropped to leave time for the analysis and report.
-
-Every design decision and its reason is logged in [DECISIONS.md](DECISIONS.md).
+The 2 page report is written in LaTeX in `report/`.
 
 ## The assignment
 
@@ -36,7 +33,7 @@ The report has to cover:
 4. Why the performance changed.
 5. One reasonable way the system could generalize better.
 
-## The plan so far
+## The experiment
 
 ### Data: PACS
 
@@ -45,8 +42,8 @@ The shift is style: the same dog looks very different as a photo and as a pencil
 
 Setup is leave one domain out.
 Train on three domains and test on the fourth, which the model never sees during training.
+Every domain is held out in turn.
 Sketch is the headline target because it is the furthest from the others.
-If time allows, repeat with each domain held out.
 
 Each domain is split 70/10/20 into train, val, and test, stratified by class, and saved in `splits/pacs.csv`.
 
@@ -65,14 +62,12 @@ ResNet-18 pretrained on ImageNet, fine tuned on PACS.
 | --- | --- | --- |
 | ERM | Plain training on the pooled source domains | Baseline, required |
 | MixStyle | Mixes per channel feature statistics (style) between images after ResNet layers 1 to 3, during training only | Implemented, the main method |
-| DANN | A domain discriminator plus a gradient reversal layer, so the features stop revealing which domain an image came from | Not implemented (see DECISIONS.md) |
+| DANN | A domain discriminator plus a gradient reversal layer, so the features stop revealing which domain an image came from | Not implemented, to leave time for the analysis and report |
 
 **Why MixStyle is the lead:** it is about 15 lines with no extra loss or network, it trains stably, it needs no domain labels, and the professor named it in the spec.
 It fits PACS well because the domains differ mostly in style.
-Its known limit is that it can only create styles between the training styles, so it may help less on Sketch.
-
-**Why DANN is still in the running:** it ties directly to the domain adaptation bound from lecture and removes any domain signal, not just style.
-The cost is a harder minimax training loop that is sensitive to its settings, and on PACS it has a mixed record against a well tuned ERM baseline.
+Because it can only create styles between the training styles, it was expected to help least on Sketch.
+Sketch gained the most instead (see Results).
 
 ### Evaluation protocol
 
@@ -118,6 +113,10 @@ ID is the source domains' test split; OOD is the held out domain.
   One likely reason: elephant is the gray, low texture class in the source domains, so ERM uses color and texture as a shortcut that fails on sketches.
   This has not been checked against the source images' color statistics.
 
+![ID and OOD accuracy per held out domain](results/figures/id_vs_ood.png)
+
+![Confusion matrices on held out Sketch, ERM and MixStyle](results/figures/confusion_sketch.png)
+
 Figures are in `results/figures/`, built by `notebooks/analysis.ipynb`.
 
 ## How it works
@@ -127,10 +126,10 @@ The whole pipeline, from download to report:
 ```mermaid
 flowchart TD
     A["scripts/download_pacs.py<br/>data/pacs/domain/class/*.jpg"] --> B["scripts/make_splits.py<br/>splits/pacs.csv: train / val / test per image"]
-    B --> C["hw1 sweep<br/>2 methods x 4 targets x 3 seeds"]
+    B --> C["styleshift sweep<br/>2 methods x 4 targets x 3 seeds"]
     C -->|"calls run(cfg) 24 times,<br/>skips runs with metrics.json"| D
 
-    subgraph D["hw1 train: train.py run()"]
+    subgraph D["styleshift train: train.py run()"]
         direction TB
         D1["config.py: TrainConfig<br/>method, target, seed, lr ..."] --> D2["data.py: split_rows<br/>sources = 3 domains, target = held out"]
         D2 --> D3["build_loaders<br/>train | val | id_test | ood_test"]
@@ -145,9 +144,9 @@ flowchart TD
         D9 -->|no| D10["write history.csv, model.pt, metrics.json<br/>runs/method/target/seedK/"]
     end
 
-    D --> E["hw1 collect<br/>results/runs.csv, summary.csv, history.csv"]
-    D --> F["hw1 probe<br/>per layer domain probe + t-SNE<br/>results/probe.csv, results/tsne/"]
-    D --> K["hw1 confusion<br/>true vs predicted class counts<br/>results/confusion.csv"]
+    D --> E["styleshift collect<br/>results/runs.csv, summary.csv, history.csv"]
+    D --> F["styleshift probe<br/>per layer domain probe + t-SNE<br/>results/probe.csv, results/tsne/"]
+    D --> K["styleshift confusion<br/>true vs predicted class counts<br/>results/confusion.csv"]
     E --> G["notebooks/analysis.ipynb<br/>results/figures/*.png and *.pdf<br/>report/table_id_ood.tex"]
     F --> G
     K --> G
@@ -175,17 +174,16 @@ flowchart LR
 ## Layout
 
 ```
-trustworthy_ai_hw1/
+style_shift_generalization/
   README.md
-  DECISIONS.md           append only log of design decisions
   pyproject.toml
   scripts/
     download_pacs.py     fetches PACS into data/pacs/<domain>/<class>/
     make_splits.py       writes splits/pacs.csv (already committed)
   splits/
     pacs.csv             train, val, or test for every image
-  src/hw1/
-    __init__.py          the hw1 command: train, sweep, collect, probe, confusion
+  src/style_shift_generalization/
+    __init__.py          the styleshift command: train, sweep, collect, probe, confusion
     config.py            TrainConfig, every setting with its default
     data.py              PACS dataset, transforms, leave one domain out loaders
     mixstyle.py          MixStyle module
@@ -263,24 +261,24 @@ Dev only (`uv sync` installs these too):
 Each run trains one method with one held out domain and one seed:
 
 ```bash
-uv run hw1 train --method erm --target sketch --seed 0
-uv run hw1 train --method mixstyle --target sketch --seed 0
+uv run styleshift train --method erm --target sketch --seed 0
+uv run styleshift train --method mixstyle --target sketch --seed 0
 ```
 
-Every setting in `src/hw1/config.py` is also a flag, for example `--epochs 1` for a quick check.
-`uv run hw1 train --help` lists them all.
+Every setting in `src/style_shift_generalization/config.py` is also a flag, for example `--epochs 1` for a quick check.
+`uv run styleshift train --help` lists them all.
 A run writes `config.json`, `history.csv`, `model.pt`, and `metrics.json` to `runs/<method>/<target>/seed<k>/`.
 
 The full experiment is 2 methods x 4 held out domains x 3 seeds, 24 runs of about 8 minutes each on an RTX 5060, about 3 hours 20 minutes in total:
 
 ```bash
-uv run hw1 sweep       # skips any run whose metrics.json already exists, so it resumes after a stop
-uv run hw1 collect     # writes results/runs.csv, summary.csv, history.csv
-uv run hw1 probe       # writes results/probe.csv and results/tsne/
-uv run hw1 confusion   # writes results/confusion.csv
+uv run styleshift sweep       # skips any run whose metrics.json already exists, so it resumes after a stop
+uv run styleshift collect     # writes results/runs.csv, summary.csv, history.csv
+uv run styleshift probe       # writes results/probe.csv and results/tsne/
+uv run styleshift confusion   # writes results/confusion.csv
 ```
 
-`uv run hw1 sweep --methods mixstyle --targets sketch --seeds 0 1 2` runs a subset.
+`uv run styleshift sweep --methods mixstyle --targets sketch --seeds 0 1 2` runs a subset.
 Then open `notebooks/analysis.ipynb` and run all cells to build the table and figures in `results/figures/` and the LaTeX table in `report/`.
 
 ## Building the report
@@ -296,7 +294,7 @@ make clean             # removes build files and the PDF
 Red **TODO** text marks sections still to be written.
 Numbers are never typed into `main.tex`: the table comes from the notebook and the figures from `results/figures/*.pdf`, so rerunning the notebook updates the report.
 
-Tests and lint:
+## Tests and lint
 
 ```bash
 uv run pytest
@@ -307,7 +305,7 @@ uv run ruff check . && uv run ruff format --check .
 
 - GPU: NVIDIA RTX 5060 (8 GB), driver supporting CUDA 13.4.
 - Verified: `torch 2.14.0+cu130` detects the GPU and runs a ResNet-18 forward pass.
-- A ResNet-18 run on PACS should take minutes, so the full set of runs fits in an evening.
+- Each run took about 8 minutes, and the full 24 run sweep about 3 hours 20 minutes.
 
 ## Keeping the public repo clean
 

@@ -2,14 +2,14 @@
 
 A run counts as finished when its metrics.json exists, so an interrupted sweep
 resumes where it stopped. Usage:
-    uv run hw1 sweep
-    uv run hw1 sweep --methods erm --targets sketch --seeds 0 1 2
+    uv run styleshift sweep
+    uv run styleshift sweep --methods erm --targets sketch --seeds 0 1 2
 """
 
 from dataclasses import replace
 
-from hw1.config import TrainConfig
-from hw1.train import run
+from style_shift_generalization.config import TrainConfig
+from style_shift_generalization.train import run
 
 
 def sweep(

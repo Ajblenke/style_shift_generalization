@@ -34,3 +34,7 @@ report/*.blg
 report/*.log
 report/*.out
 report/main.pdf
+
+# Personal notes for the author and the coding assistant, kept local only
+CLAUDE.md
+DECISIONS.md

@@ -1,7 +1,7 @@
 import pytest
 import torch
 
-from hw1.mixstyle import MixStyle
+from style_shift_generalization.mixstyle import MixStyle
 
 
 def style(x: torch.Tensor) -> tuple[torch.Tensor, torch.Tensor]:

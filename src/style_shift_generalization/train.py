@@ -7,7 +7,7 @@ Writes to runs/<method>/<target>/seed<k>/:
   metrics.json  results at that epoch; written last, so its presence marks a finished run
 
 Usage:
-    uv run hw1 train --method erm --target sketch --seed 0
+    uv run styleshift train --method erm --target sketch --seed 0
 """
 
 import copy
@@ -20,9 +20,9 @@ import pandas as pd
 import torch
 from torch.utils.data import DataLoader
 
-from hw1.config import DOMAINS, TrainConfig
-from hw1.data import build_loaders
-from hw1.methods import Algorithm, build_algorithm
+from style_shift_generalization.config import DOMAINS, TrainConfig
+from style_shift_generalization.data import build_loaders
+from style_shift_generalization.methods import Algorithm, build_algorithm
 
 
 def seed_everything(seed: int) -> None:

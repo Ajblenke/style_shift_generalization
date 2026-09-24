@@ -3,7 +3,7 @@
 summary.csv has the mean and standard deviation over seeds for each method and
 held out domain. history.csv stacks the per epoch logs, so the analysis notebook
 reads only results/ and never needs the uncommitted runs/ folder. Usage:
-    uv run hw1 collect
+    uv run styleshift collect
 """
 
 import json

@@ -4,7 +4,7 @@ import torch
 from torch import nn
 from torchvision.models import ResNet18_Weights, resnet18
 
-from hw1.mixstyle import MixStyle
+from style_shift_generalization.mixstyle import MixStyle
 
 FEATURE_DIM = 512
 
