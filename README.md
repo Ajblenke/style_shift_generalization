@@ -4,7 +4,7 @@ Homework 1 for DATA 405 Trustworthy AI (Prof. Jindong Wang, Fall 2026).
 The goal is to show a model that does well on familiar data and worse when the data changes, explain why, and test one method that helps it generalize.
 
 **Status:** all 24 runs done (ERM and MixStyle, 4 held out domains, 3 seeds); results and figures are in `results/`.
-The 2 page report is next.
+The 2 page report is in progress in `report/` (LaTeX); its skeleton holds the real table and figures, and the prose is still to be written.
 DANN was dropped to leave time for the analysis and report.
 
 Every design decision and its reason is logged in [DECISIONS.md](DECISIONS.md).
@@ -88,11 +88,11 @@ The cost is a harder minimax training loop that is sensitive to its settings, an
 
 ### Planned figures and tables
 
-- ID vs OOD accuracy per method (table).
-- ID to OOD gap per method (bar chart).
-- Per held out domain results, if all four are run.
-- Domain probe $d_A$ per layer and method.
-- t-SNE plots.
+- ID vs OOD accuracy per method and held out domain (table, and a dot plot whose line lengths are the gap).
+- Learning curves with Sketch held out, with the seed spread shaded.
+- Confusion matrices on held out Sketch, ERM next to MixStyle.
+- Domain probe $d_A$ per layer and method (notebook only, left out of the report for space).
+- t-SNE plots colored by domain and by class (notebook only).
 
 ## Results
 
@@ -113,6 +113,10 @@ ID is the source domains' test split; OOD is the held out domain.
 - The domain probe shows MixStyle does not make the domains look alike: its A distance is within about 0.05 of ERM's at every layer, and Sketch stays fully separable.
   The gain comes from the classifier tolerating style changes, not from removing domain information.
 - These numbers are within about 3 points of the ResNet-18 results in the MixStyle paper.
+- On held out Sketch, ERM predicts "elephant" for 46% of people, 28% of dogs, and 18% of houses (pooled over seeds).
+  MixStyle cuts person to elephant to 20% and house to elephant to 7%.
+  One likely reason: elephant is the gray, low texture class in the source domains, so ERM uses color and texture as a shortcut that fails on sketches.
+  This has not been checked against the source images' color statistics.
 
 Figures are in `results/figures/`, built by `notebooks/analysis.ipynb`.
 
@@ -143,9 +147,11 @@ flowchart TD
 
     D --> E["hw1 collect<br/>results/runs.csv, summary.csv, history.csv"]
     D --> F["hw1 probe<br/>per layer domain probe + t-SNE<br/>results/probe.csv, results/tsne/"]
-    E --> G["notebooks/analysis.ipynb<br/>results/figures/*.png"]
+    D --> K["hw1 confusion<br/>true vs predicted class counts<br/>results/confusion.csv"]
+    E --> G["notebooks/analysis.ipynb<br/>results/figures/*.png and *.pdf<br/>report/table_id_ood.tex"]
     F --> G
-    G --> H["2 page report"]
+    K --> G
+    G --> H["report/main.tex<br/>2 page report"]
 ```
 
 One training step with MixStyle.
@@ -179,7 +185,7 @@ trustworthy_ai_hw1/
   splits/
     pacs.csv             train, val, or test for every image
   src/hw1/
-    __init__.py          the hw1 command: train, sweep, collect, probe
+    __init__.py          the hw1 command: train, sweep, collect, probe, confusion
     config.py            TrainConfig, every setting with its default
     data.py              PACS dataset, transforms, leave one domain out loaders
     mixstyle.py          MixStyle module
@@ -189,12 +195,17 @@ trustworthy_ai_hw1/
     sweep.py             every method x held out domain x seed, resumable
     collect.py           runs/ -> results/runs.csv, summary.csv, history.csv
     probe.py             domain probe (A distance) and t-SNE
+    confusion.py         true vs predicted class counts on ID and OOD test
   tests/                 MixStyle behavior and split leakage checks
   notebooks/
     analysis.ipynb       reads results/, draws the report figures
   runs/                  one folder per run with its checkpoint (not committed)
   results/               metrics CSVs and figures (committed)
-  report/                the 2 page write up
+  report/
+    main.tex             the 2 page write up
+    refs.bib             references
+    table_id_ood.tex     results table, written by the notebook
+    Makefile             builds main.pdf
 ```
 
 ## Setup
@@ -266,10 +277,24 @@ The full experiment is 2 methods x 4 held out domains x 3 seeds, 24 runs of abou
 uv run hw1 sweep       # skips any run whose metrics.json already exists, so it resumes after a stop
 uv run hw1 collect     # writes results/runs.csv, summary.csv, history.csv
 uv run hw1 probe       # writes results/probe.csv and results/tsne/
+uv run hw1 confusion   # writes results/confusion.csv
 ```
 
 `uv run hw1 sweep --methods mixstyle --targets sketch --seeds 0 1 2` runs a subset.
-Then open `notebooks/analysis.ipynb` and run all cells to build the table and figures in `results/figures/`.
+Then open `notebooks/analysis.ipynb` and run all cells to build the table and figures in `results/figures/` and the LaTeX table in `report/`.
+
+## Building the report
+
+The report is a two column LaTeX paper, at most 2 pages before the references, and needs `pdflatex` and `bibtex` (TeX Live).
+The built PDF is not committed; the submitted PDF links back to this repo.
+
+```bash
+cd report && make      # writes report/main.pdf
+make clean             # removes build files and the PDF
+```
+
+Red **TODO** text marks sections still to be written.
+Numbers are never typed into `main.tex`: the table comes from the notebook and the figures from `results/figures/*.pdf`, so rerunning the notebook updates the report.
 
 Tests and lint:
 

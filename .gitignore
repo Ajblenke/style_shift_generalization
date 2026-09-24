@@ -26,3 +26,11 @@ runs/
 .vscode/
 .idea/
 .DS_Store
+
+# LaTeX build files and the PDF (report/Makefile recreates them; the submission links the repo)
+report/*.aux
+report/*.bbl
+report/*.blg
+report/*.log
+report/*.out
+report/main.pdf

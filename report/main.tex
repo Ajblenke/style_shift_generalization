@@ -1,0 +1,128 @@
+% Two page report for HW1 (the limit excludes references). Build with `make` in this folder.
+% Every number comes from results/ via notebooks/analysis.ipynb; rerun the notebook
+% after `hw1 collect` or `hw1 confusion` rather than editing numbers here.
+\documentclass[10pt,twocolumn]{article}
+% Text width 7 in and a 0.25 in column gap; notebooks/analysis.ipynb draws figures
+% at these widths (TEXT_WIDTH, COLUMN_WIDTH), so change both together.
+\usepackage[margin=0.75in]{geometry}
+\setlength{\columnsep}{0.25in}
+\usepackage{mathptmx}
+\usepackage[T1]{fontenc}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage[font=small,labelfont=bf,skip=4pt]{caption}
+\usepackage{xcolor}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{../results/figures/}}
+\setlength{\parskip}{0pt}
+
+% Placeholder for text still to be written. Remove the definition's body (or every
+% use) before submitting, so no red text survives into the final PDF.
+\newcommand{\todo}[1]{\textcolor{red}{\textbf{TODO:} #1}}
+
+\title{\vspace{-2em}Generalization Under Style Shift: ERM and MixStyle on PACS}
+\author{Joseph Blenke \\ DATA 405 Trustworthy AI, Homework 1 \\ \small Code: \url{https://github.com/Ajblenke/trustworthy_ai_hw1}}
+\date{\vspace{-1.5em}}
+
+\begin{document}
+\maketitle
+
+% ---------------------------------------------------------------------------
+\section{Setup: model, data, and shift}
+% Required point 1.
+% Facts to use:
+% - PACS \citep{li2017pacs}: 9,991 images, 7 classes, 4 domains (Photo, Art, Cartoon, Sketch); the shift is style, not content.
+% - Leave one domain out: train on 3 domains, test on the 4th, never seen in training. Each domain split 70/10/20 by class.
+% - ID test = test split of the 3 source domains; OOD test = every image of the held out domain.
+% - ResNet-18 \citep{he2016resnet} pretrained on ImageNet, fine tuned with the MixStyle paper's recipe (SGD, lr 1e-3, 50 epochs, cosine).
+% - Model selection on source validation only; OOD accuracy never picks an epoch. 3 seeds, mean and std.
+% - All four domains held out in turn: 2 methods x 4 targets x 3 seeds = 24 runs.
+\todo{Describe the dataset, the leave one domain out protocol, the model, and the model selection rule.}
+PACS~\citep{li2017pacs}, ResNet-18~\citep{he2016resnet}, model selection as in DomainBed~\citep{gulrajani2021domainbed}.
+
+% ---------------------------------------------------------------------------
+\section{Performance before and after the shift}
+% Required points 2 and 3.
+% Facts to use:
+% - ID accuracy is about 95\% for every held out domain.
+% - ERM loses 19 (Art), 21 (Cartoon), and 30 (Sketch) points OOD.
+% - Holding out Photo is not a shift: OOD beats ID, because ImageNet pretraining already covers photos.
+% - Figure 2: after about epoch 12 the MixStyle and ERM Sketch curves separate beyond the seed spread; ID curves overlap throughout.
+\todo{Walk through Table~\ref{tab:results} and Figures~\ref{fig:idood} and~\ref{fig:curves}.}
+
+% Spanning floats in two column mode land at the top of the next page.
+\begin{table*}[t]
+\centering
+\small
+\caption{Accuracy (\%) at the epoch with the best source validation accuracy, mean $\pm$ std over 3 seeds.
+ID is the source domains' test split; OOD is the held out domain; gap is ID minus OOD.
+Bold marks an OOD gain larger than either method's seed std.}
+\label{tab:results}
+\input{table_id_ood.tex}
+\end{table*}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{id_vs_ood.pdf}
+\caption{ID (hollow) and OOD (filled) accuracy per held out domain, mean $\pm$ std over 3 seeds; the line is the generalization gap.}
+\label{fig:idood}
+\end{figure}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{curves_sketch.pdf}
+\caption{Accuracy per epoch with Sketch held out, mean over 3 seeds; the band spans the lowest to highest seed on OOD.}
+\label{fig:curves}
+\end{figure}
+
+% ---------------------------------------------------------------------------
+\section{Why performance changed}
+% Required point 4.
+% Facts to use:
+% - The gap tracks how far the held out style is from the sources: Sketch (no color, no texture) > Cartoon > Art > Photo.
+% - Figure 3 (Sketch, pooled over seeds): ERM calls 46\% of Sketch people, 28\% of dogs, and 18\% of houses "elephant".
+%   Hypothesis: elephant is the gray, low texture class in the source domains, so ERM learned color and texture as a shortcut.
+%   This fits the texture bias of ImageNet CNNs \citep{geirhos2019texture}. It is a hypothesis; the source color statistics were not measured.
+% - Dog is the hardest class for both methods (25\% ERM, 40\% MixStyle).
+% - Domain probe (not shown): a linear classifier on channel mean and std separates Sketch from the sources perfectly at every layer,
+%   for ERM, MixStyle, and ImageNet alike (proxy A distance about 2 \citep{bendavid2010theory}). Style is fully visible in the features.
+\todo{Explain the drop using the confusion matrices.}
+Texture bias~\citep{geirhos2019texture}; proxy A distance~\citep{bendavid2010theory}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{confusion_sketch.pdf}
+\caption{Predictions on held out Sketch, pooled over 3 seeds, as \% of each true class.
+ERM sends many non elephant sketches to ``elephant''; MixStyle weakens that shortcut.}
+\label{fig:confusion}
+\end{figure*}
+
+% ---------------------------------------------------------------------------
+\section{Improving generalization with MixStyle}
+% Required point 5 and the bonus method.
+% Facts to use:
+% - MixStyle \citep{zhou2021mixstyle}: after ResNet layers 1 to 3, with p = 0.5, replace each image's channel mean and std
+%   with a random mix (Beta(0.1, 0.1)) of its own and another batch image's. Training only; no extra loss, no domain labels.
+%   Channel mean and std act as style, as in AdaIN \citep{huang2017adain}.
+% - Result: +5.0 Art, +4.4 Cartoon, +7.8 Sketch OOD, no ID cost, Photo unchanged. Within about 3 points of the MixStyle paper.
+% - Sketch gained the most, against the expectation that MixStyle can only interpolate between training styles.
+% - The probe shows MixStyle does NOT make domains look alike (A distance within 0.05 of ERM at every layer).
+%   So the gain comes from the classifier tolerating style changes, not from erasing domain information.
+% - Confusion: person to elephant 46 -> 20\%, house to elephant 18 -> 7\%; elephant itself drops 87 -> 81\%.
+% - Limits and next step: \todo{one further idea, e.g. stronger shape bias such as grayscale or edge augmentation, or DANN.}
+\todo{Describe MixStyle, its results, and why it helps.}
+MixStyle~\citep{zhou2021mixstyle}; style as channel statistics~\citep{huang2017adain}; DG survey~\citep{wang2022survey}.
+
+% ---------------------------------------------------------------------------
+\section{Reflection}
+% Bonus: personal reflection, in your own words.
+\todo{Personal reflection.}
+
+\bibliographystyle{unsrtnat}
+{\small \bibliography{refs}}
+
+\end{document}

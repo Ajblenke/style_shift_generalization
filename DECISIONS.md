@@ -124,3 +124,46 @@ Existing entries are never rewritten; a reversed decision gets a new entry that 
 - **DANN will not be implemented for this homework; MixStyle is the only generalization method.**
   The full ERM and MixStyle sweep takes about 3 hours, and the remaining time before the deadline goes to understanding the results and writing the report.
   The `Algorithm` interface still leaves room to add DANN later.
+
+## 2026-09-24: Report figures and the LaTeX report
+
+- **ID vs OOD accuracy is a dot plot, not bars.**
+  The bar chart started its axis at 40%, which makes bar lengths misleading, and on held out Photo the OOD fill rose above the ID outline.
+  Bars from 0% were rejected because the 4 to 8 point MixStyle gains become hard to see.
+  In the dot plot each line's length is the gap, so the separate gap bar chart was deleted rather than fixed.
+- **Held out Sketch gets confusion matrices, from a new `hw1 confusion` command.**
+  The t-SNE by class hinted that Sketch errors cluster; counting predictions shows it precisely: ERM predicts "elephant" for 46% of Sketch people.
+  `results/confusion.csv` stores counts per method, target, seed, split, true class, and predicted class, zeros included, so the notebook can draw any run without `runs/`.
+  Per image predictions were rejected as far larger with no extra use for the report.
+  Every recomputed accuracy matched `runs.csv`, confirming the checkpoints are the reported ones.
+  The matrices use a gray scale, and the two share one scale so cells compare directly.
+- **The t-SNE figure has a second row colored by class, and domains no longer use the method colors.**
+  Art had been ERM blue and Cartoon MixStyle orange, which broke the rule that a method keeps its color everywhere.
+- **The Sketch learning curves shade the min to max over seeds around each OOD line.**
+  It shows that the MixStyle gain exceeds seed noise from about epoch 12 on.
+- **The A distance figure stays in the notebook but leaves the report.**
+  Its finding (MixStyle does not reduce domain separability) fits in a sentence, and 2 pages are tight.
+- **Every figure is saved as PDF next to the PNG.**
+  LaTeX gets vector figures; the PNGs stay for the README and quick viewing.
+- **The report is LaTeX in `report/`, built by a Makefile with `pdflatex` and `bibtex`.**
+  LaTeX gives the tightest control over fitting 2 pages; Markdown through pandoc and writing outside the repo were rejected.
+  The Makefile spells out the passes because `latexmk` is not installed.
+- **The results table is written by the notebook as a complete tabular, `report/table_id_ood.tex`.**
+  Numbers are never copied by hand, so a rerun cannot leave the report stale.
+  The file holds the whole tabular because `\input` of bare rows followed by `\bottomrule` fails inside a tabular.
+  An OOD mean is bolded only when it beats the other method by more than either method's seed std, so held out Photo has no bold.
+
+## 2026-09-24: Two column report
+
+- **The report is two columns, and the 2 page limit is taken to exclude the references.**
+  Two columns fit more text around the figures than one column at the same font size.
+  The table and the confusion matrices span both columns; the dot plot and the learning curves each fit one column.
+- **Report figures are drawn at their printed width with 8 pt text.**
+  The notebook's `TEXT_WIDTH` and `COLUMN_WIDTH` match the margins and column gap in `report/main.tex`.
+  Shrinking the old 7 inch figures into a column would have cut their text to about 5 pt.
+  The Sketch curves lost their end of line labels for a legend entry that says solid is OOD, since the labels did not fit a column.
+- **The t-SNE figure leaves the report.**
+  It was an appendix figure, and the confusion matrices make its point with numbers.
+  It stays in the notebook.
+- **The built report PDF is not committed.**
+  The submitted PDF links to the repo, and the PDF is rebuilt from committed sources with `make`.
