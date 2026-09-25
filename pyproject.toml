@@ -1,7 +1,7 @@
 [project]
-name = "hw1"
+name = "style_shift_generalization"
 version = "0.1.0"
-description = "Trustworthy AI HW1: domain generalization on PACS with ERM, MixStyle, and DANN"
+description = "Generalization under style shift: ERM and MixStyle on PACS with leave one domain out evaluation"
 readme = "README.md"
 authors = [
     { name = "Ajblenke", email = "josephblenke@gmail.com" }
@@ -21,7 +21,7 @@ dependencies = [
 ]
 
 [project.scripts]
-hw1 = "hw1:main"
+styleshift = "style_shift_generalization:main"
 
 [build-system]
 requires = ["uv_build>=0.12.7,<0.13.0"]
