@@ -24,6 +24,7 @@ class MixStyle(nn.Module):
         if not self.training or torch.rand(1).item() > self.p:
             return x
 
+        # Gets the first dimension of the input
         batch = x.size(0)
         mu = x.mean(dim=[2, 3], keepdim=True)
         sig = (x.var(dim=[2, 3], keepdim=True) + self.eps).sqrt()
@@ -33,6 +34,7 @@ class MixStyle(nn.Module):
 
         lmda = self.beta.sample((batch, 1, 1, 1)).to(x.device)
         perm = torch.randperm(batch)
+        # mu[perm] is the random permutation that is coming from the batch
         mu_mix = mu * lmda + mu[perm] * (1 - lmda)
         sig_mix = sig * lmda + sig[perm] * (1 - lmda)
         return x_normed * sig_mix + mu_mix
