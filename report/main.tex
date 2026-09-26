@@ -16,9 +16,15 @@
 \usepackage{xcolor}
 \usepackage[numbers,sort&compress]{natbib}
 \usepackage[hidelinks]{hyperref}
+% Tighter space around section headings, to save room in two pages.
+\usepackage{titlesec}
+\titlespacing*{\section}{0pt}{1.2ex plus 0.3ex minus 0.2ex}{0.6ex plus 0.1ex}
 
 \graphicspath{{../results/figures/}}
 \setlength{\parskip}{0pt}
+% Let the table and the confusion figure, both full width, share the top of page 2.
+\renewcommand{\dbltopfraction}{0.9}
+\setcounter{dbltopnumber}{3}
 
 % Placeholder for text still to be written. Remove the definition's body (or every
 % use) before submitting, so no red text survives into the final PDF.
@@ -41,8 +47,11 @@
 % - ResNet-18 \citep{he2016resnet} pretrained on ImageNet, fine tuned with the MixStyle paper's recipe (SGD, lr 1e-3, 50 epochs, cosine).
 % - Model selection on source validation only; OOD accuracy never picks an epoch. 3 seeds, mean and std.
 % - All four domains held out in turn: 2 methods x 4 targets x 3 seeds = 24 runs.
-\todo{Describe the dataset, the leave one domain out protocol, the model, and the model selection rule.}
-PACS~\citep{li2017pacs}, ResNet-18~\citep{he2016resnet}, model selection as in DomainBed~\citep{gulrajani2021domainbed}.
+PACS~\citep{li2017pacs} has 9,991 images of 7 classes drawn in four domains (Photo, Art painting, Cartoon, and Sketch) that share the same classes, so the shift between them is one of style rather than content.
+I use the leave one domain out protocol, training on three source domains and testing on the fourth, with each domain held out in turn.
+Each domain is split 70/10/20 into train, validation, and test sets by class, and the in distribution (ID) test set combines the source domains' test sets, images in the trained styles that the model never saw, while the out of distribution (OOD) test set is every image of the held out domain.
+The model is an ImageNet pretrained ResNet-18~\citep{he2016resnet} fine tuned with the MixStyle paper's PACS recipe~\citep{zhou2021mixstyle} (SGD, learning rate $10^{-3}$, cosine schedule, 50 epochs), and as in DomainBed~\citep{gulrajani2021domainbed} I keep the epoch with the best source validation accuracy, so the held out domain never influences model selection.
+Each method runs on all 4 held out domains with 3 seeds, and I report the mean $\pm$ std.
 
 % ---------------------------------------------------------------------------
 \section{Performance before and after the shift}
@@ -52,10 +61,13 @@ PACS~\citep{li2017pacs}, ResNet-18~\citep{he2016resnet}, model selection as in D
 % - ERM loses 19 (Art), 21 (Cartoon), and 30 (Sketch) points OOD.
 % - Holding out Photo is not a shift: OOD beats ID, because ImageNet pretraining already covers photos.
 % - Figure 2: after about epoch 12 the MixStyle and ERM Sketch curves separate beyond the seed spread; ID curves overlap throughout.
-\todo{Walk through Table~\ref{tab:results} and Figures~\ref{fig:idood} and~\ref{fig:curves}.}
+Before the shift, ERM reaches about 95\% ID accuracy no matter which domain is held out (Table~\ref{tab:results}, Figure~\ref{fig:idood}).
+After the shift, it loses 18.9 points on Art painting, 21.3 on Cartoon, and 30.5 on Sketch.
+Photo's OOD accuracy is 1.5 points above ID, which I read as a sign that Photo is not really a shift for this model, because its ImageNet pretraining was done mostly on photographs.
+Figure~\ref{fig:curves} shows that more training would not close the gap, since ERM's Sketch accuracy levels off near 65\% by epoch 10 and stays there.
 
 % Spanning floats in two column mode land at the top of the next page.
-\begin{table*}[t]
+\begin{table*}[!t]
 \centering
 \small
 \caption{Accuracy (\%) at the epoch with the best source validation accuracy, mean $\pm$ std over 3 seeds.
@@ -65,19 +77,27 @@ Bold marks an OOD gain larger than either method's seed std.}
 \input{table_id_ood.tex}
 \end{table*}
 
-\begin{figure}[t]
+\begin{figure}[!tb]
 \centering
 \includegraphics[width=\linewidth]{id_vs_ood.pdf}
 \caption{ID (hollow) and OOD (filled) accuracy per held out domain, mean $\pm$ std over 3 seeds; the line is the generalization gap.}
 \label{fig:idood}
 \end{figure}
 
-\begin{figure}[t]
+\begin{figure}[!tb]
 \centering
 \includegraphics[width=\linewidth]{curves_sketch.pdf}
 \caption{Accuracy per epoch with Sketch held out, mean over 3 seeds; the band spans the lowest to highest seed on OOD.}
 \label{fig:curves}
 \end{figure}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.8\textwidth]{confusion_sketch.pdf}
+\caption{Predictions on held out Sketch, pooled over 3 seeds, as \% of each true class.
+ERM sends many non elephant sketches to ``elephant''; MixStyle weakens that shortcut.}
+\label{fig:confusion}
+\end{figure*}
 
 % ---------------------------------------------------------------------------
 \section{Why performance changed}
@@ -88,18 +108,10 @@ Bold marks an OOD gain larger than either method's seed std.}
 %   Hypothesis: elephant is the gray, low texture class in the source domains, so ERM learned color and texture as a shortcut.
 %   This fits the texture bias of ImageNet CNNs \citep{geirhos2019texture}. It is a hypothesis; the source color statistics were not measured.
 % - Dog is the hardest class for both methods (25\% ERM, 40\% MixStyle).
-% - Domain probe (not shown): a linear classifier on channel mean and std separates Sketch from the sources perfectly at every layer,
-%   for ERM, MixStyle, and ImageNet alike (proxy A distance about 2 \citep{bendavid2010theory}). Style is fully visible in the features.
-\todo{Explain the drop using the confusion matrices.}
-Texture bias~\citep{geirhos2019texture}; proxy A distance~\citep{bendavid2010theory}.
+The drop grows with how far the held out style is from the sources, and Sketch, with no color and almost no texture, loses the most.
+Figure~\ref{fig:confusion} shows that ERM's Sketch errors pile into one class, with 46\% of sketched people, 28\% of dogs, and 18\% of houses called ``elephant.''
+My hypothesis is that elephant is the gray, low texture class in the source domains, so ERM learned color and texture as a shortcut that pencil sketches fall into, which fits the texture bias of ImageNet trained CNNs~\citep{geirhos2019texture}, though I did not measure the color statistics of the source images.
 
-\begin{figure*}[t]
-\centering
-\includegraphics[width=0.8\textwidth]{confusion_sketch.pdf}
-\caption{Predictions on held out Sketch, pooled over 3 seeds, as \% of each true class.
-ERM sends many non elephant sketches to ``elephant''; MixStyle weakens that shortcut.}
-\label{fig:confusion}
-\end{figure*}
 
 % ---------------------------------------------------------------------------
 \section{Improving generalization with MixStyle}
@@ -110,17 +122,23 @@ ERM sends many non elephant sketches to ``elephant''; MixStyle weakens that shor
 %   Channel mean and std act as style, as in AdaIN \citep{huang2017adain}.
 % - Result: +5.0 Art, +4.4 Cartoon, +7.8 Sketch OOD, no ID cost, Photo unchanged. Within about 3 points of the MixStyle paper.
 % - Sketch gained the most, against the expectation that MixStyle can only interpolate between training styles.
-% - The probe shows MixStyle does NOT make domains look alike (A distance within 0.05 of ERM at every layer).
-%   So the gain comes from the classifier tolerating style changes, not from erasing domain information.
 % - Confusion: person to elephant 46 -> 20\%, house to elephant 18 -> 7\%; elephant itself drops 87 -> 81\%.
-% - Limits and next step: \todo{one further idea, e.g. stronger shape bias such as grayscale or edge augmentation, or DANN.}
-\todo{Describe MixStyle, its results, and why it helps.}
-MixStyle~\citep{zhou2021mixstyle}; style as channel statistics~\citep{huang2017adain}; DG survey~\citep{wang2022survey}.
+% - Limits and next step: one further idea, e.g. stronger shape bias such as grayscale or edge augmentation, or DANN.
+MixStyle~\citep{zhou2021mixstyle} treats each feature channel's mean and standard deviation as an image's style, as in AdaIN~\citep{huang2017adain}, and during training it replaces them after ResNet layers 1 to 3, in half of the batches, with a random mix of the image's own statistics and another image's.
+It adds no loss, no parameters, and no domain labels, and it is switched off at test time.
+
+MixStyle raises OOD accuracy by 5.0 points on Art painting, 4.4 on Cartoon, and 7.8 on Sketch, each gain larger than either method's seed spread, while ID accuracy stays at about 95\% and Photo is unchanged (Table~\ref{tab:results}), which is within about 3 points of the MixStyle paper's results.
+Sketch gained the most, which I did not expect, since mixing only creates styles between the training styles and Sketch lies outside them.
+Figure~\ref{fig:confusion} shows that the gain comes from breaking ERM's elephant shortcut, since person to elephant errors fall from 46\% to 20\% and house to elephant from 18\% to 7\%, lifting house to 92\% and horse to 80\%.
+A natural next step is grayscale augmentation of the source images, which would push the model further toward shape and also test whether color is the shortcut behind the elephant errors.
 
 % ---------------------------------------------------------------------------
 \section{Reflection}
 % Bonus: personal reflection, in your own words.
-\todo{Personal reflection.}
+I did not know what to expect from MixStyle going in, because it seemed like a basic idea and I doubted that mixing the style of images could do much for generalization, so I was surprised that it helped most on Sketch, the domain furthest from anything it trained on.
+I still think a model that is right 95\% of the time can be trusted, since no system, human or machine, is correct all the time, but this experiment showed me that the 95\% only holds for data that looks like the training data, and the same model fell to 65\% on sketches, so trust has to be earned on each new domain rather than assumed from one test score.
+The full experiment took about three hours on my own GPU, which was manageable, but with more time I would move to the HPC cluster to run more methods and seeds.
+The method I would try next is DANN, which trains a second network to guess the domain and pushes the main model to fool it, an adversarial setup that reminds me of agentic workflows where one model reviews another's work.
 
 \bibliographystyle{unsrtnat}
 {\small \bibliography{refs}}
